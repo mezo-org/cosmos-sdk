@@ -874,7 +874,7 @@ func (d *LegacyDec) Unmarshal(data []byte) error {
 		d.i = new(big.Int)
 	}
 
-	if err := d.i.UnmarshalText(data); err != nil {
+	if err := parseText(d.i, data); err != nil {
 		return err
 	}
 

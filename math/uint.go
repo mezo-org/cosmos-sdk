@@ -205,7 +205,7 @@ func (u *Uint) Unmarshal(data []byte) error {
 		u.i = new(big.Int)
 	}
 
-	if err := u.i.UnmarshalText(data); err != nil {
+	if err := parseText(u.i, data); err != nil {
 		return err
 	}
 

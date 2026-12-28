@@ -1,6 +1,7 @@
 package math
 
 import (
+	"bytes"
 	"encoding"
 	"encoding/json"
 	"errors"
@@ -74,7 +75,7 @@ func max(i, i2 *big.Int) *big.Int {
 }
 
 func unmarshalText(i *big.Int, text string) error {
-	if err := i.UnmarshalText([]byte(text)); err != nil {
+	if err := parseText(i, []byte(text)); err != nil {
 		return err
 	}
 
@@ -489,6 +490,27 @@ func (i *Int) MarshalTo(data []byte) (n int, err error) {
 	return n, nil
 }
 
+// maxDigits is above the number of digits of any value in range of Int, Uint
+// and LegacyDec, in every base and with "_" separators.
+const maxDigits = 1024
+
+// parseText parses the text into i. It returns early for a text with too
+// many digits. The range check of the caller rejects such a value in any case.
+func parseText(i *big.Int, text []byte) error {
+	// Skip the sign, the base prefix and the leading zeros.
+	digits := bytes.TrimLeft(text, "+-")
+	if len(digits) > 1 && digits[0] == '0' && bytes.IndexByte([]byte("xXbBoO"), digits[1]) >= 0 {
+		digits = digits[2:]
+	}
+	digits = bytes.TrimLeft(digits, "0_")
+
+	if len(digits) > maxDigits {
+		return fmt.Errorf("number too long; got: %d digits, max: %d", len(digits), maxDigits)
+	}
+
+	return i.UnmarshalText(text)
+}
+
 // Unmarshal implements the gogo proto custom type interface.
 func (i *Int) Unmarshal(data []byte) error {
 	if len(data) == 0 {
@@ -500,7 +522,7 @@ func (i *Int) Unmarshal(data []byte) error {
 		i.i = new(big.Int)
 	}
 
-	if err := i.i.UnmarshalText(data); err != nil {
+	if err := parseText(i.i, data); err != nil {
 		return err
 	}
 
