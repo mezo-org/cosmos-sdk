@@ -520,6 +520,63 @@ func TestRoundTripMarshalToInt(t *testing.T) {
 	}
 }
 
+func TestUnmarshalTextLength(t *testing.T) {
+	maxInt := new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), math.MaxBitLen), big.NewInt(1))
+
+	valid := []struct {
+		name string
+		text string
+		want *big.Int
+	}{
+		{"leading zeros", strings.Repeat("0", 5000) + "17", big.NewInt(15)},
+		{"leading zeros after a prefix", "0x" + strings.Repeat("0", 5000) + "17", big.NewInt(23)},
+		{"leading zeros after an uppercase prefix", "0X" + strings.Repeat("0", 5000) + "17", big.NewInt(23)},
+		{"leading zeros with separators", "0o" + strings.Repeat("_0", 2000) + "_17", big.NewInt(15)},
+		{"max value in binary with separators", "0b" + strings.Repeat("1_", 255) + "1", maxInt},
+	}
+	for _, tc := range valid {
+		t.Run(tc.name, func(t *testing.T) {
+			var i math.Int
+			require.NoError(t, i.Unmarshal([]byte(tc.text)))
+			require.Equal(t, tc.want, i.BigInt())
+
+			var u math.Uint
+			require.NoError(t, u.Unmarshal([]byte(tc.text)))
+			require.Equal(t, tc.want, u.BigInt())
+
+			var d math.LegacyDec
+			require.NoError(t, d.Unmarshal([]byte(tc.text)))
+			require.Equal(t, tc.want, d.BigInt())
+
+			i, u = math.Int{}, math.Uint{}
+			require.NoError(t, i.UnmarshalJSON([]byte(`"`+tc.text+`"`)))
+			require.Equal(t, tc.want, i.BigInt())
+			require.NoError(t, u.UnmarshalJSON([]byte(`"`+tc.text+`"`)))
+			require.Equal(t, tc.want, u.BigInt())
+		})
+	}
+
+	var negative math.Int
+	require.NoError(t, negative.Unmarshal([]byte("-"+strings.Repeat("0", 5000)+"17")))
+	require.Equal(t, big.NewInt(-15), negative.BigInt())
+
+	// The largest LegacyDec has 316 binary digits.
+	maxDec := new(big.Int).Mul(new(big.Int).Lsh(big.NewInt(1), 256), big.NewInt(1e18))
+	maxDec.Sub(maxDec, big.NewInt(1))
+	var d math.LegacyDec
+	require.NoError(t, d.Unmarshal([]byte("0b"+strings.Join(strings.Split(maxDec.Text(2), ""), "_"))))
+	require.Equal(t, maxDec, d.BigInt())
+
+	tooLong := strings.Repeat("7", 2000)
+	for _, text := range []string{tooLong, "-" + tooLong, "0x" + strings.Repeat("b", 2000)} {
+		require.ErrorContains(t, new(math.Int).Unmarshal([]byte(text)), "number too long")
+		require.ErrorContains(t, new(math.Uint).Unmarshal([]byte(text)), "number too long")
+		require.ErrorContains(t, new(math.LegacyDec).Unmarshal([]byte(text)), "number too long")
+		require.ErrorContains(t, new(math.Int).UnmarshalJSON([]byte(`"`+text+`"`)), "number too long")
+		require.ErrorContains(t, new(math.Uint).UnmarshalJSON([]byte(`"`+text+`"`)), "number too long")
+	}
+}
+
 func TestFormatInt(t *testing.T) {
 	type integerTest []string
 	var testcases []integerTest
