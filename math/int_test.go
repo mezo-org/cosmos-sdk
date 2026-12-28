@@ -531,6 +531,7 @@ func TestUnmarshalTextLength(t *testing.T) {
 		{"leading zeros", strings.Repeat("0", 5000) + "17", big.NewInt(15)},
 		{"leading zeros after a prefix", "0x" + strings.Repeat("0", 5000) + "17", big.NewInt(23)},
 		{"leading zeros after an uppercase prefix", "0X" + strings.Repeat("0", 5000) + "17", big.NewInt(23)},
+		{"leading zeros with separators", "0o" + strings.Repeat("_0", 2000) + "_17", big.NewInt(15)},
 		{"max value in binary with separators", "0b" + strings.Repeat("1_", 255) + "1", maxInt},
 	}
 	for _, tc := range valid {
@@ -546,6 +547,12 @@ func TestUnmarshalTextLength(t *testing.T) {
 			var d math.LegacyDec
 			require.NoError(t, d.Unmarshal([]byte(tc.text)))
 			require.Equal(t, tc.want, d.BigInt())
+
+			i, u = math.Int{}, math.Uint{}
+			require.NoError(t, i.UnmarshalJSON([]byte(`"`+tc.text+`"`)))
+			require.Equal(t, tc.want, i.BigInt())
+			require.NoError(t, u.UnmarshalJSON([]byte(`"`+tc.text+`"`)))
+			require.Equal(t, tc.want, u.BigInt())
 		})
 	}
 

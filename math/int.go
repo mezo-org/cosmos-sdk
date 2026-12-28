@@ -505,7 +505,7 @@ func parseText(i *big.Int, text []byte) error {
 	digits = bytes.TrimLeft(digits, "0_")
 
 	if len(digits) > maxDigits {
-		return fmt.Errorf("number too long; got: %d digits, max: %d", len(digits), maxDigits)
+		return fmt.Errorf("number too long; got: %d characters, max: %d", len(digits), maxDigits)
 	}
 
 	return i.UnmarshalText(text)
